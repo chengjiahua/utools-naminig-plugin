@@ -6,15 +6,21 @@
 
 ### 📸 效果展示
 
-| 抖音风格 |
-|:---:|
-| ![抖音](images/douyinti.png) |
+**经典模式**
 
-| 经典模式 | 3D立体效果 | 全屏模式 |
-|:---:|:---:|:---:|
-| ![经典](images/jingdian.png) | ![3D](images/3d.png) | ![全屏](images/quanping.png) |
+![经典模式](images/jingdian.png)
 
+**3D立体效果**
 
+![3D立体效果](images/3d.png)
+
+**全屏模式**
+
+![全屏模式](images/quanping.png)
+
+**抖音风格**
+
+![抖音风格](images/douyinti.png)
 
 ### 🎨 20+ 艺术字体样式
 - 经典、镂空、霓虹、渐变
