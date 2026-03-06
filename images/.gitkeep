@@ -1,0 +1,16 @@
+# Images Directory
+
+This directory contains screenshots and preview images for the AURA Flow plugin.
+
+## Recommended Images
+
+- `screenshot-main.png` - Main interface screenshot
+- `screenshot-fullscreen.png` - Fullscreen mode screenshot
+- `screenshot-styles.png` - Different text styles preview
+- `logo-large.png` - Large version of plugin logo
+
+## Image Guidelines
+
+- Resolution: 1280x720 or higher
+- Format: PNG or JPG
+- Size: < 500KB per image

@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA Flow - 灵幕</title>
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --font-size: 30vh;
+            --speed: 15s;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            background-color: #000000;
+            background-color: var(--bg-color);
+            color: #ffffff;
+            color: var(--text-color);
+            overflow: hidden;
+            font-family: "PingFang SC", "Source Han Sans CN", "Microsoft YaHei", sans-serif;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* 顶部悬浮控制条 - 毛玻璃效果 */
+        .control-bar {
+            position: fixed;
+            top: 0; left: 50%;
+            transform: translateX(-50%) translateY(-100%);
+            -webkit-transform: translateX(-50%) translateY(-100%);
+            width: auto;
+            min-width: 700px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-top: none;
+            padding: 12px 30px;
+            border-radius: 0 0 24px 24px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            z-index: 1000;
+            transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            -webkit-transition: -webkit-transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        /* 悬浮唤醒区域 */
+        .top-trigger {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 20px;
+            z-index: 1001;
+        }
+        .top-trigger:hover + .control-bar, .control-bar:hover, .control-bar.show {
+            transform: translateX(-50%) translateY(0);
+            -webkit-transform: translateX(-50%) translateY(0);
+        }
+
+        /* 输入组件样式 */
+        .input-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #aaa; font-family: monospace; }
+        input[type="text"] {
+            background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 6px 12px; border-radius: 6px; outline: none; width: 150px;
+        }
+        input[type="color"] { width: 24px; height: 24px; border: none; background: none; cursor: pointer; }
+        select { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 4px; padding: 4px; font-size: 11px; }
+
+        .btn-full {
+            background: #fff; color: #000; border: none; padding: 6px 14px; 
+            border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer;
+        }
+
+        /* 滚动核心 - 3D加速 */
+        .marquee-viewport {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            position: relative;
+        }
+
+        #text-render {
+            font-size: 30vh;
+            font-size: var(--font-size);
+            font-weight: 900;
+            padding-left: 100%;
+            display: inline-block;
+            animation: move-left 15s linear infinite;
+            -webkit-animation: move-left 15s linear infinite;
+            animation-duration: var(--speed);
+            -webkit-animation-duration: var(--speed);
+            will-change: transform;
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+        }
+
+        @keyframes move-left {
+            0% { transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-100%, 0, 0); -webkit-transform: translate3d(-100%, 0, 0); }
+        }
+
+        @-webkit-keyframes move-left {
+            0% { -webkit-transform: translate3d(0, 0, 0); }
+            100% { -webkit-transform: translate3d(-100%, 0, 0); }
+        }
+
+        /* --- 艺术字特效 --- */
+        .style-classic { }
+        
+        /* 镂空 */
+        .style-hollow { 
+            -webkit-text-stroke: 2px var(--text-color); 
+            text-stroke: 2px var(--text-color);
+            color: transparent !important; 
+        }
+        
+        /* 霓虹 */
+        .style-neon { 
+            text-shadow: 0 0 10px var(--text-color), 0 0 30px var(--text-color), 0 0 60px var(--text-color); 
+        }
+        
+        /* 渐变 (紫红渐变) */
+        .style-gradient { 
+            background: linear-gradient(90deg, #ff00cc, #3333ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-fill-color: transparent;
+        }
+        
+        /* 火焰 */
+        .style-fire {
+            background: linear-gradient(180deg, #ffeb3b 0%, #ff9800 30%, #ff5722 60%, #f44336 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(255, 87, 34, 0.5);
+        }
+        
+        /* 金属 */
+        .style-metal {
+            background: linear-gradient(180deg, #e0e0e0 0%, #bdbdbd 20%, #757575 50%, #bdbdbd 80%, #e0e0e0 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-fill-color: transparent;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        /* 3D立体 */
+        .style-3d {
+            text-shadow: 
+                1px 1px 0 var(--text-color),
+                2px 2px 0 var(--text-color),
+                3px 3px 0 var(--text-color),
+                4px 4px 0 var(--text-color),
+                5px 5px 0 var(--text-color),
+                6px 6px 10px rgba(0,0,0,0.5);
+            color: var(--text-color);
+        }
+        
+        /* 故障艺术 */
+        .style-glitch {
+            position: relative;
+            color: var(--text-color);
+        }
+        .style-glitch::before,
+        .style-glitch::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .style-glitch::before {
+            color: #ff00ff;
+            animation: glitch-1 0.3s infinite linear alternate-reverse;
+            clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+        }
+        .style-glitch::after {
+            color: #00ffff;
+            animation: glitch-2 0.3s infinite linear alternate-reverse;
+            clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+        }
+        @keyframes glitch-1 {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(-3px); }
+            40% { transform: translateX(3px); }
+            60% { transform: translateX(-3px); }
+            80% { transform: translateX(3px); }
+            100% { transform: translateX(0); }
+        }
+        @keyframes glitch-2 {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(3px); }
+            40% { transform: translateX(-3px); }
+            60% { transform: translateX(3px); }
+            80% { transform: translateX(-3px); }
+            100% { transform: translateX(0); }
+        }
+        
+        /* 彩虹 */
+        .style-rainbow {
+            background: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: rainbow 3s linear infinite;
+        }
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+        
+        /* 脉冲发光 */
+        .style-pulse {
+            color: var(--text-color);
+            text-shadow: 0 0 10px var(--text-color), 0 0 20px var(--text-color), 0 0 40px var(--text-color);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; text-shadow: 0 0 10px var(--text-color), 0 0 20px var(--text-color), 0 0 40px var(--text-color); }
+            50% { opacity: 0.8; text-shadow: 0 0 20px var(--text-color), 0 0 40px var(--text-color), 0 0 80px var(--text-color); }
+        }
+        
+        /* 扫描线 */
+        .style-scan {
+            position: relative;
+            color: var(--text-color);
+            text-shadow: 0 0 5px var(--text-color);
+        }
+        .style-scan::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, transparent 50%, rgba(0,255,0,0.1) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* --- 增强型艺术字库 --- */
+
+        /* 1. 冰蓝霓虹 */
+        .style-neon-cyan {
+            color: #0ff;
+            text-shadow: 0 0 5px #0ff, 0 0 10px #0ff, 0 0 20px #00aaff, 0 0 40px #00aaff;
+        }
+
+        /* 2. 赛博朋克 (红蓝错位) */
+        .style-cyberpunk {
+            color: #fff;
+            text-shadow: 3px 3px #ff0055, -3px -3px #00ffef;
+            font-style: italic;
+            text-transform: uppercase;
+        }
+
+        /* 3. 黑客帝国 (绿色数字感) */
+        .style-matrix {
+            color: #00ff41;
+            text-shadow: 0 0 8px rgba(0, 255, 65, 0.8);
+            font-family: 'Courier New', monospace;
+            filter: brightness(1.2);
+        }
+
+        /* 4. 奢华纯金 */
+        .style-gold-luxury {
+            background: linear-gradient(to bottom, #cf972a 0%, #f6e27a 26%, #f1d24a 40%, #bf953f 65%, #8a6e2f 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* 5. 液态铬 (金属反射) */
+        .style-chrome {
+            background: linear-gradient(to bottom, #464646 0%, #ffffff 45%, #000000 50%, #ffffff 55%, #1a1a1a 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(2px 2px 1px rgba(0,0,0,0.8));
+        }
+
+        /* 6. 烈焰焚烧 (动态呼吸) */
+        .style-fire-burn {
+            color: #ffaa00;
+            text-shadow: 0 -2px 4px #fff, 0 -4px 10px #ff0, 0 -10px 20px #ff8000, 0 -18px 40px #f00;
+            animation: fire-flicker 1.5s infinite alternate;
+        }
+        @keyframes fire-flicker {
+            0% { transform: skewX(-1deg); filter: brightness(1); }
+            100% { transform: skewX(1deg); filter: brightness(1.2); }
+        }
+
+        /* 7. 寒冰破裂 */
+        .style-ice-frost {
+            background: linear-gradient(180deg, #fff 0%, #87ceeb 50%, #00bfff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px #fff);
+        }
+
+        /* 8. 美漫波普 */
+        .style-comic {
+            color: #ffeb3b;
+            -webkit-text-stroke: 3px #000;
+            text-shadow: 6px 6px 0px #e91e63;
+            font-style: italic;
+        }
+
+        /* 9. 像素街机 (8-Bit) */
+        .style-retro-game {
+            color: #fff;
+            text-shadow: 4px 4px 0px #ff0000, 8px 8px 0px #0000ff;
+            letter-spacing: 10px;
+        }
+
+        /* 10. 深度故障 (加强版) */
+        .style-glitch-adv {
+            animation: glitch-anim 0.2s infinite;
+            text-shadow: 4px 0 #ff00ff, -4px 0 #00ffff;
+        }
+        @keyframes glitch-anim {
+            0% { transform: translate(0); }
+            20% { transform: translate(-5px, 5px); }
+            40% { transform: translate(-5px, -5px); }
+            60% { transform: translate(5px, 5px); }
+            80% { transform: translate(5px, -5px); }
+            100% { transform: translate(0); }
+        }
+
+        /* 11. 流光彩虹 */
+        .style-rainbow-flow {
+            background: linear-gradient(90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+            background-size: 300% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow-shift 4s linear infinite;
+        }
+        @keyframes rainbow-shift {
+            to { background-position: 300% center; }
+        }
+
+        /* 12. 毛玻璃印刻 */
+        .style-glass {
+            color: rgba(255, 255, 255, 0.2);
+            -webkit-text-stroke: 1px rgba(255, 255, 255, 0.5);
+            text-shadow: 0 0 15px rgba(255,255,255,0.3);
+        }
+
+        /* 13. 幽灵幻影 */
+        .style-ghost {
+            color: transparent;
+            -webkit-text-stroke: 1px #fff;
+            filter: blur(2px);
+            animation: ghost-float 3s ease-in-out infinite;
+        }
+        @keyframes ghost-float {
+            0%, 100% { opacity: 0.3; transform: translateY(0); filter: blur(4px); }
+            50% { opacity: 0.8; transform: translateY(-20px); filter: blur(1px); }
+        }
+
+        /* 14. 暗黑血泊 */
+        .style-blood {
+            color: #8b0000;
+            text-shadow: 0 0 10px #f00, 2px 5px 10px #300;
+            font-family: 'Georgia', serif;
+        }
+
+        /* 15. 梦幻糖果 */
+        .style-candy {
+            background: radial-gradient(circle, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(2px 4px 6px rgba(255,100,200,0.4));
+        }
+
+        /* 16. 深海金属 */
+        .style-metal-blue {
+            background: linear-gradient(180deg, #2c3e50, #000000);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            -webkit-text-stroke: 1px #3498db;
+        }
+
+        /* 17. 烈阳映射 */
+        .style-sunlight {
+            color: #fff;
+            text-shadow: 0 0 20px #fff, 0 0 40px #ff0, 0 0 100px #ff8000;
+        }
+
+        /* 18. 终端光标 (逐字感) */
+        .style-typing {
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            border-right: 10px solid #0f0;
+            padding-right: 10px;
+        }
+
+        /* 19. 3D 浮雕 */
+        .style-3d-emboss {
+            color: #ddd;
+            text-shadow: 
+                -1px -1px 1px #fff,
+                1px 1px 1px #000,
+                2px 2px 5px rgba(0,0,0,0.5);
+        }
+
+        /* 20. 紫极光 */
+        .style-aurora {
+            background: linear-gradient(90deg, #8e2de2, #4a00e0, #10b1d3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 15px rgba(142, 45, 226, 0.7));
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-trigger"></div>
+    <div class="control-bar">
+        <div class="input-item">
+            TEXT <input type="text" id="input-text" value="AURA FLOW">
+        </div>
+        <div class="input-item">
+            COLOR <input type="color" id="color-text" value="#ffffff">
+            BG <input type="color" id="color-bg" value="#000000">
+        </div>
+        <div class="input-item">
+            ART
+            <select id="select-style">
+                <option value="style-classic">经典 | Classic</option>
+                <option value="style-hollow">镂空 | Hollow</option>
+                <option value="style-neon">霓虹 | Neon</option>
+                <option value="style-gradient">渐变 | Gradient</option>
+                <option value="style-neon-cyan">冰蓝霓虹 | Cyan Neon</option>
+                <option value="style-cyberpunk">赛博朋克 | Cyberpunk</option>
+                <option value="style-matrix">黑客帝国 | Matrix</option>
+                <option value="style-gold-luxury">奢华纯金 | Gold</option>
+                <option value="style-chrome">液态铬 | Chrome</option>
+                <option value="style-fire-burn">烈焰焚烧 | Fire</option>
+                <option value="style-ice-frost">寒冰破裂 | Ice</option>
+                <option value="style-comic">美漫波普 | Comic</option>
+                <option value="style-retro-game">像素街机 | 8-Bit</option>
+                <option value="style-glitch-adv">深度故障 | Glitch Pro</option>
+                <option value="style-rainbow-flow">流光彩虹 | Rainbow</option>
+                <option value="style-glass">毛玻璃印刻 | Glass</option>
+                <option value="style-ghost">幽灵幻影 | Ghost</option>
+                <option value="style-blood">暗黑血泊 | Blood</option>
+                <option value="style-candy">梦幻糖果 | Candy</option>
+                <option value="style-metal-blue">深海金属 | Ocean Metal</option>
+                <option value="style-sunlight">烈阳映射 | Sunlight</option>
+                <option value="style-typing">终端光标 | Terminal</option>
+                <option value="style-3d-emboss">3D浮雕 | Emboss</option>
+                <option value="style-aurora">紫极光 | Aurora</option>
+            </select>
+        </div>
+        <div class="input-item">
+            SIZE <input type="range" id="range-size" min="10" max="80" value="30" style="width: 80px;">
+        </div>
+        <button class="btn-full" onclick="toggleFS()">FULLSCREEN</button>
+    </div>
+
+    <div class="marquee-viewport" id="viewport">
+        <div id="text-render" class="style-classic" data-text="AURA FLOW">AURA FLOW</div>
+    </div>
+
+    <script>
+        const textRender = document.getElementById('text-render');
+        const inputText = document.getElementById('input-text');
+        const colorText = document.getElementById('color-text');
+        const colorBg = document.getElementById('color-bg');
+        const selectStyle = document.getElementById('select-style');
+        const rangeSize = document.getElementById('range-size');
+        const viewport = document.getElementById('viewport');
+
+        // 1. 文字内容更新
+        inputText.addEventListener('input', (e) => {
+            const text = e.target.value || " ";
+            textRender.innerText = text;
+            textRender.setAttribute('data-text', text);
+        });
+
+        // 2. 颜色实时控制
+        colorText.addEventListener('input', (e) => {
+            document.documentElement.style.setProperty('--text-color', e.target.value);
+        });
+        colorBg.addEventListener('input', (e) => {
+            document.documentElement.style.setProperty('--bg-color', e.target.value);
+            document.body.style.backgroundColor = e.target.value;
+        });
+
+        // 3. 艺术字切换
+        selectStyle.addEventListener('change', (e) => {
+            textRender.className = e.target.value;
+        });
+
+        // 4. 字号大小控制
+        rangeSize.addEventListener('input', (e) => {
+            document.documentElement.style.setProperty('--font-size', e.target.value + 'vh');
+        });
+
+        // 5. 全屏逻辑 - 使用 uTools createBrowserWindow 实现真正的全屏
+        let fullscreenWindow = null;
+        
+        function toggleFS() {
+            if (typeof utools !== 'undefined' && utools.createBrowserWindow) {
+                // uTools 环境：创建独立全屏窗口
+                if (fullscreenWindow) {
+                    // 如果已存在全屏窗口，关闭它
+                    fullscreenWindow.close();
+                    fullscreenWindow = null;
+                } else {
+                    // 创建新的全屏窗口
+                    fullscreenWindow = utools.createBrowserWindow(
+                        'index.html',
+                        {
+                            show: false,
+                            title: 'AURA Flow - 全屏字幕',
+                            fullscreen: true,
+                            autoHideMenuBar: true,
+                            webPreferences: {
+                                nodeIntegration: false,
+                                contextIsolation: true
+                            }
+                        },
+                        () => {
+                            fullscreenWindow.show();
+                            fullscreenWindow.setFullScreen(true);
+                            fullscreenWindow.setAlwaysOnTop(true);
+                        }
+                    );
+                    
+                    // 监听窗口关闭
+                    fullscreenWindow.on('closed', () => {
+                        fullscreenWindow = null;
+                    });
+                }
+            } else {
+                // 浏览器环境：使用标准 Fullscreen API
+                if (!document.fullscreenElement && 
+                    !document.webkitFullscreenElement && 
+                    !document.mozFullScreenElement && 
+                    !document.msFullscreenElement) {
+                    
+                    const docEl = document.documentElement;
+                    if (docEl.requestFullscreen) {
+                        docEl.requestFullscreen();
+                    } else if (docEl.webkitRequestFullscreen) {
+                        docEl.webkitRequestFullscreen();
+                    } else if (docEl.mozRequestFullScreen) {
+                        docEl.mozRequestFullScreen();
+                    } else if (docEl.msRequestFullscreen) {
+                        docEl.msRequestFullscreen();
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    } else if (document.mozCancelFullScreen) {
+                        document.mozCancelFullScreen();
+                    } else if (document.msExitFullscreen) {
+                        document.msExitFullscreen();
+                    }
+                }
+            }
+        }
+
+        // 6. 快捷键系统
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            // 只有不在输入框时才触发快捷键
+            if (e.target.tagName === 'INPUT') {
+                if(e.key === 'Enter') e.target.blur();
+                return;
+            }
+
+            // ESC 键退出全屏
+            if (e.key === 'Escape') {
+                if (isFullscreenWindow()) {
+                    exitFullscreen();
+                    return;
+                }
+            }
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                const state = getComputedStyle(textRender).animationPlayState;
+                textRender.style.animationPlayState = state === 'running' ? 'paused' : 'running';
+            }
+            
+            // F 键切换全屏（进入或退出）
+            if (key === 'f') {
+                if (isFullscreenWindow()) {
+                    exitFullscreen();
+                } else {
+                    toggleFS();
+                }
+            }
+            
+            if (key === 'm') {
+                viewport.style.transform = viewport.style.transform === 'scaleX(-1)' ? 'scaleX(1)' : 'scaleX(-1)';
+                viewport.style.webkitTransform = viewport.style.transform;
+            }
+        });
+
+        // 自动隐藏鼠标逻辑：全屏下不操作3秒消失
+        let mouseTimer;
+        document.addEventListener('mousemove', () => {
+            document.body.style.cursor = 'default';
+            clearTimeout(mouseTimer);
+            mouseTimer = setTimeout(() => {
+                document.body.style.cursor = 'none';
+            }, 3000);
+        });
+
+        // 点击页面显示/隐藏控制栏
+        const controlBar = document.querySelector('.control-bar');
+        let controlBarTimer;
+        
+        document.addEventListener('click', (e) => {
+            // 如果点击的是控制栏内部，不处理
+            if (controlBar.contains(e.target)) return;
+            
+            // 如果在全屏窗口中，点击退出全屏
+            if (isFullscreenWindow()) {
+                exitFullscreen();
+                return;
+            }
+            
+            // 切换控制栏显示状态
+            if (controlBar.classList.contains('show')) {
+                controlBar.classList.remove('show');
+            } else {
+                controlBar.classList.add('show');
+                // 3秒后自动隐藏
+                clearTimeout(controlBarTimer);
+                controlBarTimer = setTimeout(() => {
+                    controlBar.classList.remove('show');
+                }, 3000);
+            }
+        });
+        
+        // 鼠标在控制栏上时，取消自动隐藏
+        controlBar.addEventListener('mouseenter', () => {
+            clearTimeout(controlBarTimer);
+        });
+        
+        // 检测是否在全屏窗口中
+        function isFullscreenWindow() {
+            // 方法1：检测 uTools 全屏窗口（通过 opener 判断）
+            if (typeof utools !== 'undefined' && window.opener) {
+                return true;
+            }
+            
+            // 方法2：检测浏览器全屏状态
+            if (document.fullscreenElement || 
+                document.webkitFullscreenElement || 
+                document.mozFullScreenElement || 
+                document.msFullscreenElement) {
+                return true;
+            }
+            
+            // 方法3：检测窗口尺寸是否接近屏幕尺寸（允许一定误差）
+            const widthMatch = Math.abs(window.outerWidth - screen.width) <= 10;
+            const heightMatch = Math.abs(window.outerHeight - screen.height) <= 10;
+            
+            return widthMatch && heightMatch;
+        }
+        
+        // 退出全屏
+        function exitFullscreen() {
+            if (typeof utools !== 'undefined') {
+                // uTools 环境
+                if (window.opener) {
+                    // 在全屏窗口中：关闭当前窗口，显示主窗口
+                    window.opener.utools.showMainWindow();
+                    window.close();
+                } else if (fullscreenWindow) {
+                    // 在主窗口中：关闭全屏窗口
+                    fullscreenWindow.close();
+                    fullscreenWindow = null;
+                }
+            } else {
+                // 浏览器环境：退出全屏
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.mozCancelFullScreen) {
+                    document.mozCancelFullScreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+            }
+        }
+        
+        // 向上滑动到底退出全屏
+        let touchStartY = 0;
+        let touchEndY = 0;
+        
+        document.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        
+        document.addEventListener('touchend', (e) => {
+            touchEndY = e.changedTouches[0].clientY;
+            handleSwipe();
+        }, { passive: true });
+        
+        // 鼠标滚轮向上到底退出全屏
+        let scrollTimeout;
+        document.addEventListener('wheel', (e) => {
+            // 检测是否滚动到页面顶部且继续向上滚动
+            if (window.scrollY === 0 && e.deltaY < 0) {
+                clearTimeout(scrollTimeout);
+                scrollTimeout = setTimeout(() => {
+                    if (isFullscreenWindow()) {
+                        exitFullscreen();
+                    }
+                }, 100);
+            }
+        }, { passive: true });
+        
+        function handleSwipe() {
+            const swipeDistance = touchStartY - touchEndY;
+            const minSwipeDistance = 50;
+            
+            // 向上滑动且距离足够
+            if (swipeDistance > minSwipeDistance && isFullscreenWindow()) {
+                exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
