@@ -6,6 +6,10 @@
 
 ### 📸 效果展示
 
+**抖音风格**
+
+![抖音风格](images/douyinti.png)
+
 **经典模式**
 
 ![经典模式](images/jingdian.png)
@@ -18,9 +22,7 @@
 
 ![全屏模式](images/quanping.png)
 
-**抖音风格**
 
-![抖音风格](images/douyinti.png)
 
 ### 🎨 20+ 艺术字体样式
 - 经典、镂空、霓虹、渐变
